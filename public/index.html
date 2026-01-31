@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor de Rendimiento</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
+            background: #0f172a; 
+            color: #f8fafc; 
+            padding: 30px;
+            margin: 0;
+        }
+        
+        h1 {
+            font-weight: 300;
+            letter-spacing: 2px;
+            color: #94a3b8;
+            margin-bottom: 40px;
+        }
+
+        .dashboard { 
+            display: flex; 
+            justify-content: center; 
+            gap: 25px; 
+            margin-bottom: 40px; 
+        }
+
+        .card { 
+            background: #1e293b; 
+            padding: 25px; 
+            border-radius: 16px; 
+            width: 200px; 
+            text-align: center; 
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4);
+            border: 1px solid #334155;
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            border-color: #38bdf8;
+        }
+
+        .card h3 { 
+            margin: 0 0 10px 0; 
+            font-size: 0.8rem; 
+            text-transform: uppercase; 
+            color: #94a3b8;
+            letter-spacing: 1px;
+        }
+
+        .chart-container { 
+            background: #1e293b; 
+            padding: 30px; 
+            border-radius: 20px; 
+            height: 450px; 
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            border: 1px solid #334155;
+        }
+
+        .value { 
+            font-size: 2.5em; 
+            font-weight: 800; 
+            color: #38bdf8; 
+            text-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
+        }
+
+        #temp-text { color: #fb7185; text-shadow: 0 0 15px rgba(251, 113, 133, 0.4); }
+    </style>
+</head>
+<body>
+
+    <h1 style="text-align: center;">Diego Morales Vázquez IRIC81</h1>
+    <h1 style="text-align: center;">DASHBOARD DE RENDIMIENTO</h1>
+    
+    <div class="dashboard">
+        <div class="card"><h3>CPU</h3><div id="cpu-text" class="value">0%</div></div>
+        <div class="card"><h3>RAM</h3><div id="ram-text" class="value">0%</div></div>
+        <div class="card"><h3>Temp</h3><div id="temp-text" class="value">0°C</div></div>
+    </div>
+
+    <div class="chart-container">
+        <canvas id="realtimeChart"></canvas>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const canvas = document.getElementById('realtimeChart');
+        const ctx = canvas.getContext('2d');
+        function createGradient(colorStart, colorEnd) {
+            const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+            gradient.addColorStop(0, colorStart);
+            gradient.addColorStop(1, colorEnd);
+            return gradient;
+        }
+
+        const maxDataPoints = 30;
+
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [], 
+                datasets: [{
+                    label: 'Uso de CPU (%)',
+                    borderColor: '#38bdf8',
+                    backgroundColor: createGradient('rgba(56, 189, 248, 0.3)', 'rgba(56, 189, 248, 0)'),
+                    data: [],
+                    fill: true,
+                    tension: 0.4,
+                    borderWidth: 3,
+                    pointRadius: 0
+                }, {
+                    label: 'Uso de RAM (%)',
+                    borderColor: '#818cf8',
+                    backgroundColor: createGradient('rgba(129, 140, 248, 0.3)', 'rgba(129, 140, 248, 0)'),
+                    data: [],
+                    fill: true,
+                    tension: 0.4,
+                    borderWidth: 3,
+                    pointRadius: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { 
+                        min: 0, max: 100, 
+                        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                        ticks: { color: '#94a3b8' }
+                    },
+                    x: { 
+                        grid: { display: false },
+                        ticks: { color: '#94a3b8' }
+                    }
+                },
+                plugins: { 
+                    legend: { 
+                        position: 'top',
+                        labels: { color: '#f8fafc', padding: 20, font: { size: 14 } } 
+                    } 
+                },
+                interaction: { intersect: false, mode: 'index' }
+            }
+        });
+
+        const socket = io();
+        socket.on('datos-rendimiento', (data) => {
+            document.getElementById('cpu-text').innerText = data.cpu + '%';
+            document.getElementById('ram-text').innerText = data.ram + '%';
+            document.getElementById('temp-text').innerText = data.temp + '°C';
+
+            const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            chart.data.labels.push(now);
+            chart.data.datasets[0].data.push(data.cpu);
+            chart.data.datasets[1].data.push(data.ram);
+
+            if (chart.data.labels.length > maxDataPoints) {
+                chart.data.labels.shift();
+                chart.data.datasets[0].data.shift();
+                chart.data.datasets[1].data.shift();
+            }
+            chart.update('none'); 
+        });
+    </script>
+</body>
+</html>
